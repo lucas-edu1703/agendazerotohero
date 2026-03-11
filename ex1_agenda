@@ -1,0 +1,154 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define MAX_CONTATOS 100
+#define TAM_NOME 128
+#define TAM_FONE 32
+#define NOME_ARQUIVO "contatos.csv"
+
+typedef struct {
+    char nome[TAM_NOME];
+    char telefone[TAM_FONE];
+} Contato;
+
+typedef struct {
+    Contato lista[MAX_CONTATOS];
+    int qtd;
+} Agenda;
+
+void limpa_buffer() {
+    int c;
+    while ((c = getchar()) != '\n' && c != EOF);
+}
+
+int fone_valido(char *f) {
+    if (strlen(f) != 15) return 0;
+    if (f[0] != '(' || f[3] != ')' || f[4] != ' ' || f[10] != '-') return 0;
+    return 1;
+}
+
+void carregar_arquivo(Agenda *ag) {
+    FILE *f = fopen(NOME_ARQUIVO, "r");
+    char linha[200];
+
+    if (f == NULL) {
+        printf("Aviso: Arquivo de dados nao encontrado. Iniciando agenda vazia.\n");
+        return;
+    }
+
+    fgets(linha, sizeof(linha), f);
+
+    while (fgets(linha, sizeof(linha), f) != NULL && ag->qtd < MAX_CONTATOS) {
+        linha[strcspn(linha, "\n")] = '\0'; // tira o \n
+
+        char *token = strtok(linha, ";");
+        if (token != NULL) {
+            strcpy(ag->lista[ag->qtd].nome, token);
+            token = strtok(NULL, ";");
+            if (token != NULL) {
+                strcpy(ag->lista[ag->qtd].telefone, token);
+                ag->qtd++;
+            }
+        }
+    }
+    fclose(f);
+    printf("Sucesso: %d contatos carregados do arquivo.\n", ag->qtd);
+}
+
+void salvar_arquivo(Agenda *ag) {
+    FILE *f = fopen(NOME_ARQUIVO, "w");
+    if (f == NULL) {
+        printf("Erro ao abrir arquivo para salvar!\n");
+        return;
+    }
+
+    fprintf(f, "nome;telefone\n"); // cabecalho
+    for (int i = 0; i < ag->qtd; i++) {
+        fprintf(f, "%s;%s\n", ag->lista[i].nome, ag->lista[i].telefone);
+    }
+
+    fclose(f);
+    printf("Agenda salva com sucesso em %s!\n", NOME_ARQUIVO);
+}
+
+void novo_contato(Agenda *ag) {
+    if (ag->qtd >= MAX_CONTATOS) {
+        printf("Erro: Agenda cheia!\n");
+        return;
+    }
+
+    Contato *c = &ag->lista[ag->qtd];
+
+    printf("\n--- NOVO CONTATO ---\n");
+    printf("Nome: ");
+    fgets(c->nome, TAM_NOME, stdin);
+    c->nome[strcspn(c->nome, "\n")] = '\0';
+
+    printf("Telefone (xx) xxxxx-xxxx: ");
+    fgets(c->telefone, TAM_FONE, stdin);
+    c->telefone[strcspn(c->telefone, "\n")] = '\0';
+
+    if (fone_valido(c->telefone)) {
+        ag->qtd++;
+        printf("Contato adicionado!\n");
+    } else {
+        printf("Erro: Formato de telefone invalido. Tente novamente.\n");
+    }
+}
+
+void listar_contatos(Agenda *ag) {
+    printf("\n--- LISTA DE CONTATOS (%d/100) ---\n", ag->qtd);
+    if (ag->qtd == 0) {
+        printf("Nenhum contato cadastrado.\n");
+        return;
+    }
+
+    for (int i = 0; i < ag->qtd; i++) {
+        printf("%d. %-30s | %s\n", i + 1, ag->lista[i].nome, ag->lista[i].telefone);
+    }
+    printf("----------------------------------\n");
+}
+
+int main() {
+    Agenda minha_agenda;
+    minha_agenda.qtd = 0; // Inicializa o contador
+    int opcao = -1;
+
+    carregar_arquivo(&minha_agenda);
+
+    while (opcao != 0) {
+        printf("\n===== MENU DA AGENDA =====\n");
+        printf("1. Novo Contato\n");
+        printf("2. Exibir Contatos\n");
+        printf("3. Salvar para Arquivo\n");
+        printf("0. Sair\n");
+        printf("Escolha: ");
+
+        if (scanf("%d", &opcao) != 1) {
+            limpa_buffer();
+            continue;
+        }
+        limpa_buffer();
+
+        switch (opcao) {
+            case 1:
+                novo_contato(&minha_agenda);
+                break;
+            case 2:
+                listar_contatos(&minha_agenda);
+                break;
+            case 3:
+                salvar_arquivo(&minha_agenda);
+                break;
+            case 0:
+                printf("Saindo...\n");
+                break;
+            default:
+                printf("Opcao invalida!\n");
+        }
+    }
+
+    return 0;
+}
+
